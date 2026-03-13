@@ -170,18 +170,70 @@ def fetch_instagram_oembed(url: str) -> Optional[dict]:
     return None
 
 
+def fetch_instagram_instaloader(url: str) -> Optional[dict]:
+    """
+    Instaloader fallback — used when Apify hits its free limit.
+    Gets real captions + hashtags from public posts, no API key needed.
+    Install: pip install instaloader
+    Warning: Instagram may rate-limit/ban at high volumes — use sparingly.
+    """
+    try:
+        import instaloader
+        match = re.search(r'instagram\.com/(?:p|reel|tv)/([^/?]+)', url)
+        if not match:
+            return None
+
+        shortcode = match.group(1)
+        L = instaloader.Instaloader(
+            download_pictures=False,
+            download_videos=False,
+            download_video_thumbnails=False,
+            download_geotags=False,
+            download_comments=False,
+            save_metadata=False,
+            compress_json=False,
+            quiet=True,
+        )
+
+        post      = instaloader.Post.from_shortcode(L.context, shortcode)
+        caption   = post.caption or ''
+        hashtags  = list(post.caption_hashtags) if post.caption_hashtags else []
+        lines     = [l.strip() for l in caption.split('\n') if l.strip()]
+        first_line = lines[0][:250] if lines else ''
+
+        logger.info(f"Instaloader caption: '{first_line[:80]}'")
+        return {
+            'title':         first_line or 'Instagram Content',
+            'description':   caption[:600],
+            'thumbnail_url': None,
+            'hashtags':      hashtags,
+        }
+
+    except Exception as e:
+        logger.warning(f"Instaloader fetch failed: {e}")
+    return None
+
+
 def fetch_instagram(url: str) -> Optional[dict]:
     """
     Instagram extraction chain:
-    1. Apify scraper  → full caption + hashtags (best, needs APIFY_API_TOKEN)
-    2. oEmbed         → title only (partial fallback)
-    3. None           → Gemini will infer from URL structure
-    Jina/generic scraping is skipped — Instagram login wall blocks them.
+    1. Apify          → full caption + hashtags (best, needs APIFY_API_TOKEN)
+    2. instaloader    → full caption + hashtags (backup if Apify limit hit)
+    3. oEmbed         → title only (partial fallback)
+    4. None           → Gemini infers from URL structure
+    Jina/generic scraping skipped — Instagram login wall blocks them.
     """
+    # 1. Apify (preferred)
     result = fetch_instagram_apify(url)
     if result and result.get('title') and result['title'] != 'Instagram Content':
         return result
 
+    # 2. Instaloader (backup when Apify free limit exhausted)
+    result = fetch_instagram_instaloader(url)
+    if result and result.get('title') and result['title'] != 'Instagram Content':
+        return result
+
+    # 3. oEmbed (title only)
     result = fetch_instagram_oembed(url)
     if result and result.get('title'):
         return result
@@ -343,17 +395,17 @@ async def process_link(
         ContentService(db).create_content(content_create)
 
         emoji_map = {
-            'fitness': '[Fitness]', 'coding': '[Coding]', 'food': '[Food]', 'travel': '[Travel]',
-            'design': '[Design]', 'fashion': '[Fashion]', 'business': '[Business]',
-            'education': '[Education]', 'entertainment': '[Entertainment]', 'other': '[Other]'
+            'fitness': '💪', 'coding': '💻', 'food': '🍕', 'travel': '✈️',
+            'design': '🎨', 'fashion': '👗', 'business': '💼',
+            'education': '📚', 'entertainment': '🎬', 'other': '📌'
         }
         emoji         = emoji_map.get(category.value, '📌')
         override_note = f" _(you tagged #{category_override})_" if category_override else ""
 
         return (
-            f"[OK] Saved to *{category.value.title()}* {emoji}{override_note}\n\n"
-            f"[Info] {ai_summary}\n\n"
-            f"[{method}] • {platform.title()}_\n\n"
+            f"✅ Saved to *{category.value.title()}* {emoji}{override_note}\n\n"
+            f"📝 {ai_summary}\n\n"
+            f"_{method} • {platform.title()}_\n\n"
             f"View: http://localhost:3000"
         )
 

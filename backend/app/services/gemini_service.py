@@ -62,6 +62,20 @@ Even if you cannot access the URL, infer from:
 IMPORTANT: Never return generic titles like "Instagram Post" or "YouTube Video".
 Be specific about what this content likely covers based on any clues in the URL.
 
+CATEGORY RULES (follow strictly):
+- education: anything that teaches, explains, or is a tutorial/course/lecture
+- coding: programming tutorials, developer tools, software engineering content
+- design: ONLY inspiration, portfolios, UI showcases — NOT tutorials about design
+- fitness: workouts, health tips, yoga, gym, exercise routines
+- food: recipes, cooking, restaurants, food reviews
+- travel: destinations, trip vlogs, travel tips
+- fashion: outfits, clothing, style, trends
+- business: entrepreneurship, marketing, finance, startups
+- entertainment: memes, comedy, music, movies, games
+- other: only if nothing above fits
+YouTube tutorials/how-to videos → education or coding, almost never design
+If content teaches something → education takes priority over all other categories
+
 Respond ONLY with valid JSON (no markdown, no code blocks):
 {{
   "title": "Specific descriptive title inferred from URL and platform",

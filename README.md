@@ -2,7 +2,7 @@ https://drive.google.com/file/d/1LHPUhYVghTqtLl_838lgYY2Qb2kKBXMj/view
 
 ---
 
-# 📦 Social Saver
+# 📦 Social Server Bot
 
 ### WhatsApp-Powered Content Intelligence Engine
 
